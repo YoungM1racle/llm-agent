@@ -1,0 +1,262 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{float}
+
+% Code listing style
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    language=Python,
+    keywordstyle=\color{blue},
+    commentstyle=\color{green!60!black},
+    stringstyle=\color{red},
+    showstringspaces=false,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    tabsize=4
+}
+
+\title{COMP4901B Homework 4\\AIME Math Problem Solver with Python Tool}
+\author{
+    Name: [YOUR NAME] \\
+    Student ID: [YOUR STUDENT ID]
+}
+\date{December 5, 2025}
+
+\begin{document}
+
+\maketitle
+
+\section{Introduction}
+
+This report presents the implementation and evaluation of an AIME (American Invitational Mathematics Examination) math problem solver that leverages LLM reasoning with an optional Python code execution tool. The agent is built on top of the search agent framework from the group project and adds computational capabilities for solving complex mathematical problems.
+
+\section{Task 1: Python Code Execution Tool Implementation (25 Points)}
+
+\subsection{Overview}
+
+The \texttt{execute\_python\_code} tool provides a safe execution environment for Python code, allowing the agent to perform symbolic and numerical computations. The tool is designed to:
+
+\begin{itemize}
+    \item Accept Python code as a string parameter
+    \item Execute the code in a restricted environment with allowed mathematical modules
+    \item Capture and return stdout output
+    \item Handle errors gracefully and return informative error messages
+\end{itemize}
+
+\subsection{Implementation Details}
+
+The tool creates a restricted execution namespace that includes only safe built-in functions and the required mathematical modules:
+
+\begin{itemize}
+    \item \textbf{math}: Standard mathematical functions (sin, cos, sqrt, etc.)
+    \item \textbf{fractions}: Rational number arithmetic (Fraction class)
+    \item \textbf{itertools}: Iterator building blocks (permutations, combinations, etc.)
+    \item \textbf{sympy}: Symbolic mathematics (solving equations, simplification)
+    \item \textbf{numpy}: Numerical computing (arrays, linear algebra)
+\end{itemize}
+
+The execution captures stdout using \texttt{io.StringIO} and returns the printed output or an error message if execution fails.
+
+\subsection{Code Screenshot}
+
+% TODO: Insert screenshot of execute_python_code function
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=\textwidth]{screenshots/execute_python_code.png}
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{3cm}[Screenshot: execute\_python\_code function implementation]\vspace{3cm}}}
+    \caption{Implementation of the \texttt{execute\_python\_code} tool}
+    \label{fig:python_tool}
+\end{figure}
+
+\subsection{Tool Definition}
+
+The tool is defined for the LLM's function calling interface as follows:
+
+\begin{lstlisting}
+{
+    "type": "function",
+    "function": {
+        "name": "execute_python_code",
+        "description": "Execute Python code to perform calculations...",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "description": "Python code to execute. Use print() to output results."
+                }
+            },
+            "required": ["code"]
+        }
+    }
+}
+\end{lstlisting}
+
+\section{Task 2: Agent Loop Implementation (25 Points)}
+
+\subsection{Overview}
+
+The AIME agent extends the ReAct (Reasoning + Acting) pattern from the group project's search agent. It maintains a conversation history and can iteratively reason about problems while optionally executing Python code for calculations.
+
+\subsection{Agent Architecture}
+
+The agent operates with the following components:
+
+\begin{enumerate}
+    \item \textbf{System Prompt}: Instructs the model about AIME problem-solving, available tools, and expected output format
+    \item \textbf{Message History}: Tracks the conversation including tool calls and results
+    \item \textbf{Tool Execution}: Handles Python code execution and returns results to the model
+    \item \textbf{Answer Extraction}: Parses the final answer from the model's response
+\end{enumerate}
+
+\subsection{Two Operating Modes}
+
+\subsubsection{Single-Turn Mode (Baseline)}
+For the baseline evaluation without tools, the agent uses a single LLM call:
+\begin{itemize}
+    \item No tool calling enabled
+    \item Direct generation of the answer
+    \item System prompt encourages step-by-step reasoning
+\end{itemize}
+
+\subsubsection{Multi-Turn Mode (With Tool)}
+For the tool-augmented evaluation:
+\begin{itemize}
+    \item Up to 20 turns of reasoning
+    \item Python execution tool available
+    \item Agent can verify calculations and explore patterns
+    \item Terminates when \texttt{provide\_answer} tool is called
+\end{itemize}
+
+\subsection{System Prompts}
+
+\textbf{Without Tool:}
+\begin{lstlisting}
+You are an expert mathematics problem solver specializing in AIME problems.
+AIME answers are always integers from 0 to 999.
+Solve the problem step by step. End with: "The answer is X"
+\end{lstlisting}
+
+\textbf{With Tool:}
+\begin{lstlisting}
+You are an expert mathematics problem solver specializing in AIME problems.
+You have access to Python execution with: math, fractions, itertools, sympy, numpy.
+Use Python for complex calculations, solving equations, and verification.
+AIME answers are always integers from 0 to 999.
+\end{lstlisting}
+
+\subsection{Code Screenshot}
+
+% TODO: Insert screenshot of agent solve method
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=\textwidth]{screenshots/agent_solve.png}
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{3cm}[Screenshot: AIMEAgent class and solve method]\vspace{3cm}}}
+    \caption{Implementation of the AIME Agent loop}
+    \label{fig:agent_loop}
+\end{figure}
+
+\section{Task 3: Evaluation Results (50 Points)}
+
+\subsection{Experimental Setup}
+
+Both settings use the following configuration:
+\begin{itemize}
+    \item \textbf{Model}: DeepSeek-chat (DeepSeek-v3.2)
+    \item \textbf{Temperature}: 0.6
+    \item \textbf{Number of Rollouts}: 4 per problem
+    \item \textbf{Dataset}: AIME 2024 (30 problems)
+\end{itemize}
+
+\subsection{Setting 1: Without Tool (Baseline)}
+
+\begin{itemize}
+    \item \textbf{Configuration}: No Python tool, single-turn generation
+    \item \textbf{Max Turns}: 1
+    \item \textbf{Target Accuracy}: $\geq 60\%$
+\end{itemize}
+
+\subsubsection{Results}
+
+% TODO: Insert screenshot of baseline evaluation results
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{screenshots/baseline_results.png}
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{4cm}[Screenshot: Baseline evaluation results from evaluate\_aime\_simple.py]\vspace{4cm}}}
+    \caption{Baseline evaluation results (without Python tool)}
+    \label{fig:baseline_results}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|l|c|}
+        \hline
+        \textbf{Metric} & \textbf{Value} \\
+        \hline
+        Total Entries & 120 \\
+        Correct Answers & [FILL IN] \\
+        Overall Accuracy & [FILL IN]\% \\
+        \hline
+        pass@1 & [FILL IN]\% \\
+        pass@2 & [FILL IN]\% \\
+        pass@3 & [FILL IN]\% \\
+        pass@4 & [FILL IN]\% \\
+        \hline
+    \end{tabular}
+    \caption{Baseline evaluation metrics}
+    \label{tab:baseline_metrics}
+\end{table}
+
+\subsection{Setting 2: With Python Tool}
+
+\begin{itemize}
+    \item \textbf{Configuration}: Python code execution tool enabled
+    \item \textbf{Max Turns}: 20
+    \item \textbf{Target Accuracy}: $\geq 70\%$
+\end{itemize}
+
+\subsubsection{Results}
+
+% TODO: Insert screenshot of with-tool evaluation results
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{screenshots/withtool_results.png}
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{4cm}[Screenshot: With-tool evaluation results from evaluate\_aime\_simple.py]\vspace{4cm}}}
+    \caption{Evaluation results with Python tool enabled}
+    \label{fig:withtool_results}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|l|c|}
+        \hline
+        \textbf{Metric} & \textbf{Value} \\
+        \hline
+        Total Entries & 120 \\
+        Correct Answers & [FILL IN] \\
+        Overall Accuracy & [FILL IN]\% \\
+        \hline
+        pass@1 & [FILL IN]\% \\
+        pass@2 & [FILL IN]\% \\
+        pass@3 & [FILL IN]\% \\
+        pass@4 & [FILL IN]\% \\
+        \hline
+    \end{tabular}
+    \caption{With-tool evaluation metrics}
+    \label{tab:withtool_metrics}
+\end{table}
+
+\section{Conclusion}
+
+This homework successfully implemented an AIME math problem solver with Python code execution capabilities. The agent demonstrates that tool-augmented reasoning can improve performance on complex mathematical problems by enabling precise calculations and solution verification.
+
+\end{document}

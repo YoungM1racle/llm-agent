@@ -1,0 +1,667 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+
+% Code listing style
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2,
+    frame=single
+}
+\lstset{style=mystyle}
+
+% Header and Footer
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{COMP4901B Project Report}
+\lhead{Search Agents and Beyond}
+\cfoot{\thepage}
+
+\title{
+    \textbf{COMP4901B Group Project Report} \\
+    \large Search Agents and Beyond
+}
+\author{
+    % TODO: Fill in your information
+    \textbf{Student 1:} [Name] (Student ID: [ID]) \\
+    \textbf{Student 2:} [Name] (Student ID: [ID]) \\
+    \\
+    \textbf{Contribution:} 50\% / 50\%
+}
+\date{December 2025}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+\newpage
+
+%=============================================================================
+% PART I: Search-Augmented LLM Agents
+%=============================================================================
+\section{Part I: Search-Augmented LLM Agents for Question Answering}
+
+%-----------------------------------------------------------------------------
+\subsection{Task 1: Search Agent Implementation (30 Points)}
+%-----------------------------------------------------------------------------
+
+\subsubsection{Core Implementation Overview}
+
+The search-augmented LLM agent is implemented in \texttt{src/agent.py} using the ReAct (Reasoning + Acting) pattern with OpenAI-compatible tool calling. The agent operates in an iterative loop where it can reason about what information is needed, search for relevant information using Google Search via the Serper API, and synthesize answers from retrieved documents.
+
+\subsubsection{Main Implementation Logic}
+
+% TODO: Insert screenshot of your main implementation code here
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.95\textwidth]{screenshots/search_agent_implementation.png}
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{3cm}\textbf{[INSERT SCREENSHOT: SearchAgent class implementation from src/agent.py]}\vspace{3cm}}}
+    \caption{SearchAgent class implementation showing the main agent loop}
+    \label{fig:search_agent_impl}
+\end{figure}
+
+\subsubsection{Core Components Explained}
+
+\textbf{1. Tool Definitions:}
+The agent uses OpenAI-style function calling with two tools:
+\begin{itemize}
+    \item \texttt{google\_search}: Performs Google search via Serper API to retrieve relevant information
+    \item \texttt{provide\_answer}: Provides the final answer when enough information is gathered
+\end{itemize}
+
+\textbf{2. Agent Loop (ReAct Pattern):}
+\begin{lstlisting}[language=Python, caption=Agent Loop Structure]
+while search_step < self.max_search_steps:
+    # Call LLM with tools
+    response = self._call_llm_with_retry(
+        model=self.model,
+        messages=messages,
+        tools=self.tools,
+        tool_choice="auto"
+    )
+    
+    # Process tool calls
+    if assistant_message.tool_calls:
+        for tool_call in assistant_message.tool_calls:
+            if function_name == "google_search":
+                # Execute search and add results to context
+                search_results = self.search_google(query)
+                messages.append({"role": "tool", ...})
+            elif function_name == "provide_answer":
+                # Return final answer
+                return trajectory
+\end{lstlisting}
+
+\textbf{3. Termination Conditions:}
+\begin{enumerate}
+    \item The agent explicitly calls \texttt{provide\_answer} tool when it has enough information
+    \item Maximum number of search steps is reached (\texttt{max\_search\_steps=5})
+    \item If max steps reached, the agent is forced to provide an answer
+\end{enumerate}
+
+\textbf{4. Search Result Processing:}
+The Serper API returns search results including:
+\begin{itemize}
+    \item Organic search results (title, snippet, link)
+    \item Answer boxes (direct answers from Google)
+    \item Knowledge graph information
+\end{itemize}
+
+%-----------------------------------------------------------------------------
+\subsection{Task 2.1: No-Search Baseline Evaluation (10 Points)}
+%-----------------------------------------------------------------------------
+
+\subsubsection{Evaluation Results}
+
+% TODO: Insert screenshot of your no-search evaluation results
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{screenshots/nosearch_em_results.png}
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{2cm}\textbf{[INSERT SCREENSHOT: No-search EM evaluation results]}\vspace{2cm}}}
+    \caption{Exact Match (EM) evaluation results for no-search baseline}
+    \label{fig:nosearch_em}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{screenshots/nosearch_llm_results.png}
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{2cm}\textbf{[INSERT SCREENSHOT: No-search LLM judge evaluation results]}\vspace{2cm}}}
+    \caption{LLM Judge evaluation results for no-search baseline}
+    \label{fig:nosearch_llm}
+\end{figure}
+
+\subsubsection{Results Summary}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lcc}
+        \toprule
+        \textbf{Metric} & \textbf{Score} & \textbf{Required} \\
+        \midrule
+        Exact Match (EM) & 39.00\% & $>$ 36\% \\
+        F1 Score & 58.23\% & - \\
+        LLM Judge Accuracy & 71.00\% & $>$ 65\% \\
+        \bottomrule
+    \end{tabular}
+    \caption{No-Search Baseline Results on Natural Questions Test Set}
+    \label{tab:nosearch_results}
+\end{table}
+
+\subsubsection{Techniques to Achieve Desired Scores}
+
+\begin{enumerate}
+    \item \textbf{Concise Answer Prompting}: The system prompt instructs the model to provide SHORT and DIRECT answers (e.g., ``December 1972'' instead of ``The last time anyone was on the moon was December 1972''). This significantly improves EM scores as the evaluation expects brief answers.
+    
+    \item \textbf{Temperature Setting}: Using \texttt{temperature=0.0} for deterministic outputs to ensure consistent, factual responses.
+    
+    \item \textbf{Clear Instructions}: The prompt explicitly tells the model to ``just give the essential information that answers the question'' rather than elaborate explanations.
+\end{enumerate}
+
+\subsubsection{Key Findings}
+
+\begin{itemize}
+    \item DeepSeek-v3.2 has strong world knowledge and can answer many factual questions without search
+    \item The EM metric is strict---even semantically correct answers may fail if formatting differs
+    \item LLM judge is more lenient and captures semantic equivalence (71\% vs 39\% EM)
+\end{itemize}
+
+%-----------------------------------------------------------------------------
+\subsection{Task 2.2: Search Agent Evaluation (20 Points)}
+%-----------------------------------------------------------------------------
+
+\subsubsection{Evaluation Results}
+
+% TODO: Insert screenshot of your search agent evaluation results
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{screenshots/search_em_results.png}
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{2cm}\textbf{[INSERT SCREENSHOT: Search agent EM evaluation results]}\vspace{2cm}}}
+    \caption{Exact Match (EM) evaluation results for search agent}
+    \label{fig:search_em}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{screenshots/search_llm_results.png}
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{2cm}\textbf{[INSERT SCREENSHOT: Search agent LLM judge evaluation results]}\vspace{2cm}}}
+    \caption{LLM Judge evaluation results for search agent}
+    \label{fig:search_llm}
+\end{figure}
+
+\subsubsection{Results Summary}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lccc}
+        \toprule
+        \textbf{Metric} & \textbf{No Search} & \textbf{With Search} & \textbf{Improvement} \\
+        \midrule
+        Exact Match (EM) & 39.00\% & 36.00\% & -3.00\% \\
+        F1 Score & 58.23\% & 55.17\% & -3.06\% \\
+        LLM Judge Accuracy & 71.00\% & 79.00\% & \textbf{+8.00\%} \\
+        \bottomrule
+    \end{tabular}
+    \caption{Comparison of No-Search vs Search Agent Results}
+    \label{tab:search_comparison}
+\end{table}
+
+The LLM judge accuracy improved by \textbf{8 absolute points} (from 71\% to 79\%), exceeding the required 5-point improvement.
+
+%-----------------------------------------------------------------------------
+\subsection{Task 2.3: Analysis of Search Impact (10 Points)}
+%-----------------------------------------------------------------------------
+
+\subsubsection{Do you get improved EM accuracy from search?}
+
+\textbf{No}, the EM accuracy actually decreased slightly (39\% $\rightarrow$ 36\%). This is because:
+
+\begin{enumerate}
+    \item \textbf{Answer Verbosity}: With search results providing context, the model tends to give more detailed answers. For example, instead of ``Bob Russell'', it might answer ``Bob Russell wrote the lyrics, with music by Bobby Scott'' which fails exact match.
+    
+    \item \textbf{EM Strictness}: The Exact Match metric requires the answer to exactly match one of the ground truths. Even correct but reformulated answers score 0.
+    
+    \item \textbf{Noise from Search}: Sometimes search results introduce conflicting information or the model picks up on secondary details rather than the primary answer.
+\end{enumerate}
+
+\subsubsection{Do you get improved LLM judge accuracy from search?}
+
+\textbf{Yes}, the LLM judge accuracy improved significantly (+8 points). The LLM judge can understand semantic equivalence and recognizes that more detailed correct answers are still correct.
+
+\subsubsection{Example Trajectories Where Search Helps}
+
+\textbf{Example 1: Knowledge Update Questions}
+
+% TODO: Insert screenshot of trajectory example 1
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.95\textwidth]{screenshots/trajectory_example1.png}
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{3cm}\textbf{[INSERT SCREENSHOT: Agent trajectory showing search improvement - Example 1]}\vspace{3cm}}}
+    \caption{Agent trajectory for a question where search improved the answer}
+    \label{fig:trajectory1}
+\end{figure}
+
+\textbf{Analysis}: For questions about recent events or specific facts that the model might not have in its training data, search provides up-to-date information that leads to correct answers.
+
+\textbf{Example 2: Fact Verification Questions}
+
+% TODO: Insert screenshot of trajectory example 2
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.95\textwidth]{screenshots/trajectory_example2.png}
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{3cm}\textbf{[INSERT SCREENSHOT: Agent trajectory showing search improvement - Example 2]}\vspace{3cm}}}
+    \caption{Agent trajectory for a question requiring fact verification}
+    \label{fig:trajectory2}
+\end{figure}
+
+\textbf{Analysis}: When the model is uncertain about specific details (dates, names, numbers), search results provide verification and the model can confidently provide the correct answer.
+
+%-----------------------------------------------------------------------------
+\subsection{Task 3: Bonus - Browsing Agent (10 Points)}
+%-----------------------------------------------------------------------------
+
+\subsubsection{Implementation Overview}
+
+The \texttt{BrowsingAgent} extends the \texttt{SearchAgent} by adding the ability to browse full webpage content. This is implemented as an additional tool \texttt{browse\_webpage} that fetches and extracts text from URLs found in search results.
+
+% TODO: Insert screenshot of browsing implementation
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.95\textwidth]{screenshots/browsing_implementation.png}
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{3cm}\textbf{[INSERT SCREENSHOT: BrowsingAgent and browse\_webpage implementation]}\vspace{3cm}}}
+    \caption{BrowsingAgent implementation with webpage browsing capability}
+    \label{fig:browsing_impl}
+\end{figure}
+
+\subsubsection{Core Components}
+
+\textbf{1. Additional Tool - browse\_webpage:}
+\begin{lstlisting}[language=Python, caption=Browse Webpage Tool]
+def browse_webpage(self, url: str) -> str:
+    """Fetch and extract text content from a webpage."""
+    from bs4 import BeautifulSoup
+    
+    response = requests.get(url, headers=headers, timeout=15)
+    soup = BeautifulSoup(response.text, 'html.parser')
+    
+    # Remove non-content elements
+    for element in soup(['script', 'style', 'nav', 'footer']):
+        element.decompose()
+    
+    # Extract main content
+    main_content = soup.select_one('article, main, .content')
+    text = main_content.get_text(separator='\n', strip=True)
+    
+    return text[:max_webpage_chars]  # Truncate to avoid token limits
+\end{lstlisting}
+
+\textbf{2. Agent Autonomy:}
+The agent can autonomously decide when to:
+\begin{itemize}
+    \item Use \texttt{google\_search} to find relevant pages
+    \item Use \texttt{browse\_webpage} to get full content from promising URLs
+    \item Use \texttt{provide\_answer} when enough information is gathered
+\end{itemize}
+
+\subsubsection{Evaluation Results}
+
+% TODO: Insert screenshot of browsing agent evaluation
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{screenshots/browsing_results.png}
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{2cm}\textbf{[INSERT SCREENSHOT: Browsing agent evaluation results]}\vspace{2cm}}}
+    \caption{Evaluation results for browsing agent}
+    \label{fig:browsing_results}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lccc}
+        \toprule
+        \textbf{Metric} & \textbf{Search Only} & \textbf{With Browsing} & \textbf{Change} \\
+        \midrule
+        Exact Match (EM) & 36.00\% & 23.00\% & -13.00\% \\
+        F1 Score & 55.17\% & 43.08\% & -12.09\% \\
+        LLM Judge Accuracy & 79.00\% & 80.00\% & +1.00\% \\
+        \bottomrule
+    \end{tabular}
+    \caption{Comparison of Search-Only vs Browsing Agent Results}
+    \label{tab:browsing_comparison}
+\end{table}
+
+\subsubsection{Does Browsing Help?}
+
+\textbf{Mixed Results:}
+
+\begin{itemize}
+    \item \textbf{LLM Judge (+1\%)}: Slight improvement, indicating that full webpage content can provide better context for some questions
+    
+    \item \textbf{EM (-13\%)}: Significant decrease because:
+    \begin{enumerate}
+        \item More context leads to more verbose answers
+        \item The model may extract secondary information from detailed pages
+        \item Processing large amounts of text can introduce noise
+    \end{enumerate}
+\end{itemize}
+
+\textbf{When Browsing Helps:}
+\begin{itemize}
+    \item Complex questions requiring detailed understanding
+    \item Questions where snippets don't contain the full answer
+    \item Verification of specific facts mentioned in snippets
+\end{itemize}
+
+\textbf{When Browsing Hurts:}
+\begin{itemize}
+    \item Simple factual questions where snippets are sufficient
+    \item Questions where webpage content is noisy or off-topic
+    \item Time-sensitive scenarios (browsing adds latency)
+\end{itemize}
+
+\newpage
+%=============================================================================
+% PART II: Multi-Tool Agent
+%=============================================================================
+\section{Part II: Realistic Agent with Multi-Tool Calling}
+
+%-----------------------------------------------------------------------------
+\subsection{Task 1: Tool Implementation (15 Points)}
+%-----------------------------------------------------------------------------
+
+\subsubsection{Tool Selection Rationale}
+
+I implemented 4 tools for realistic daily tasks:
+
+\begin{enumerate}
+    \item \textbf{Weather Tool (wttr.in)} - For planning outdoor activities
+    \item \textbf{Wikipedia Tool} - For learning and research tasks
+    \item \textbf{GitHub Tool} - For finding programming resources and projects
+    \item \textbf{Google Maps Tool (Serper API)} - For finding places and getting directions
+\end{enumerate}
+
+\subsubsection{Scenarios Addressed}
+
+These tools enable the agent to handle realistic workflows such as:
+\begin{itemize}
+    \item \textbf{Trip Planning}: Check weather, find attractions, get directions
+    \item \textbf{Learning New Skills}: Find tutorials, GitHub repositories, documentation
+    \item \textbf{Event Planning}: Check weather, find venues, locate nearby stores
+\end{itemize}
+
+\subsubsection{Implementation Details}
+
+% TODO: Insert screenshot of multi-tool agent implementation
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.95\textwidth]{screenshots/part2_agent_implementation.png}
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{3cm}\textbf{[INSERT SCREENSHOT: MultiToolAgent class implementation from src/part2\_agent.py]}\vspace{3cm}}}
+    \caption{MultiToolAgent implementation with tool definitions}
+    \label{fig:part2_agent}
+\end{figure}
+
+\textbf{1. Weather Tool (src/tools/weather.py):}
+\begin{lstlisting}[language=Python, caption=Weather Tool Implementation]
+def get_weather(location: str, days: int = 3) -> dict:
+    """Get weather forecast using wttr.in API."""
+    url = f"https://wttr.in/{location}?format=j1"
+    response = requests.get(url, timeout=10)
+    data = response.json()
+    return {
+        "location": location,
+        "current": data["current_condition"][0],
+        "forecast": data["weather"][:days]
+    }
+\end{lstlisting}
+
+\textbf{2. GitHub Tool (src/tools/github.py):}
+\begin{lstlisting}[language=Python, caption=GitHub Tool Implementation]
+def search_github_repos(query: str, num_results: int = 5) -> dict:
+    """Search GitHub repositories."""
+    url = "https://api.github.com/search/repositories"
+    params = {"q": query, "sort": "stars", "per_page": num_results}
+    response = requests.get(url, params=params, timeout=10)
+    return response.json()
+\end{lstlisting}
+
+\textbf{3. Google Maps Tool (src/tools/google\_maps.py):}
+\begin{lstlisting}[language=Python, caption=Google Maps Tool Implementation]
+class GoogleMapsTool:
+    def search_places(self, query: str, location: str) -> dict:
+        """Search for places using Serper API."""
+        url = "https://google.serper.dev/places"
+        payload = {"q": f"{query} in {location}"}
+        response = requests.post(url, headers=headers, json=payload)
+        return response.json()
+    
+    def get_directions(self, origin: str, destination: str) -> dict:
+        """Get directions using Serper search."""
+        query = f"directions from {origin} to {destination}"
+        # Use Serper search API
+        ...
+\end{lstlisting}
+
+%-----------------------------------------------------------------------------
+\subsection{Task 2: Demo Tasks (15 Points)}
+%-----------------------------------------------------------------------------
+
+Three realistic tasks were demonstrated, each using at least 3 different tools and taking at least 5 steps.
+
+%-----------------------------------------------------------------------------
+\subsubsection{Demo Task 1: Trip Planning to Tokyo}
+%-----------------------------------------------------------------------------
+
+\textbf{Task Description:} Plan a 3-day trip to Tokyo, Japan including weather forecast, tourist information, attractions, restaurants, and transportation.
+
+\textbf{Tools Used:} Weather, Wikipedia, Google Maps (places \& directions), GitHub
+
+\textbf{Total Steps:} 9
+
+% TODO: Insert screenshot of Task 1 trajectory
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.95\textwidth]{screenshots/task1_trajectory.png}
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{4cm}\textbf{[INSERT SCREENSHOT: Task 1 - Tokyo Trip Planning trajectory output]}\vspace{4cm}}}
+    \caption{Agent trajectory for Tokyo trip planning task}
+    \label{fig:task1_trajectory}
+\end{figure}
+
+\textbf{Step-by-Step Trajectory:}
+
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \begin{tabular}{clp{8cm}}
+        \toprule
+        \textbf{Step} & \textbf{Tool} & \textbf{Action} \\
+        \midrule
+        1 & get\_weather & Get 3-day weather forecast for Tokyo \\
+        2 & wikipedia\_summary & Get information about Tokyo \\
+        3 & wikipedia\_search & Search for Tokyo history and culture \\
+        4 & maps\_search\_places & Find tourist attractions in Tokyo \\
+        5 & maps\_search\_places & Find restaurants in Tokyo \\
+        6 & maps\_get\_directions & Get directions from Tokyo Station to Shibuya \\
+        7 & github\_search & Search for travel guides \\
+        8 & github\_search & Search for attraction recommendations \\
+        9 & complete\_task & Provide comprehensive trip plan \\
+        \bottomrule
+    \end{tabular}
+    \caption{Task 1 Trajectory Steps}
+\end{table}
+
+\textbf{Analysis:} The agent successfully completed the task, using 6 different tools across 9 steps. It gathered weather data (13-16°C, no rain), found top attractions (Tokyo Tower, Skytree, Sensō-ji), recommended restaurants, and provided transportation information (7 min by train, ¥150-280).
+
+%-----------------------------------------------------------------------------
+\subsubsection{Demo Task 2: Learning Rust Programming}
+%-----------------------------------------------------------------------------
+
+\textbf{Task Description:} Create a comprehensive learning plan for Rust programming language, including what Rust is, beginner tutorials, popular projects, memory safety concepts, and a learning path.
+
+\textbf{Tools Used:} Wikipedia, GitHub
+
+\textbf{Total Steps:} 10
+
+% TODO: Insert screenshot of Task 2 trajectory
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.95\textwidth]{screenshots/task2_trajectory.png}
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{4cm}\textbf{[INSERT SCREENSHOT: Task 2 - Learning Rust trajectory output]}\vspace{4cm}}}
+    \caption{Agent trajectory for Rust learning task}
+    \label{fig:task2_trajectory}
+\end{figure}
+
+\textbf{Step-by-Step Trajectory:}
+
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \begin{tabular}{clp{8cm}}
+        \toprule
+        \textbf{Step} & \textbf{Tool} & \textbf{Action} \\
+        \midrule
+        1 & wikipedia\_summary & Get Rust programming language overview \\
+        2 & wikipedia\_search & Search for Rust programming information \\
+        3 & github\_search & Find beginner Rust tutorials \\
+        4 & github\_search & Find learning resources \\
+        5 & github\_search & Find popular Rust projects \\
+        6 & github\_search & Find awesome Rust collections \\
+        7 & github\_search & Find memory safety tutorials \\
+        8 & github\_search & Find Rust learning roadmaps \\
+        9 & github\_search & Find Rust book exercises \\
+        10 & complete\_task & Provide comprehensive learning roadmap \\
+        \bottomrule
+    \end{tabular}
+    \caption{Task 2 Trajectory Steps}
+\end{table}
+
+\textbf{Analysis:} The agent effectively used GitHub search to find learning resources, tutorials, and projects. It provided a structured 4-phase learning plan covering foundations, intermediate skills, advanced topics, and specialization.
+
+%-----------------------------------------------------------------------------
+\subsubsection{Demo Task 3: Outdoor BBQ Planning in Hong Kong}
+%-----------------------------------------------------------------------------
+
+\textbf{Task Description:} Plan an outdoor BBQ party this Saturday in Hong Kong, including weather check, BBQ spots, BBQ culture information, grocery stores, and backup plans.
+
+\textbf{Tools Used:} Weather, Wikipedia, Google Maps
+
+\textbf{Total Steps:} 8+
+
+% TODO: Insert screenshot of Task 3 trajectory
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.95\textwidth]{screenshots/task3_trajectory.png}
+    \fbox{\parbox{0.9\textwidth}{\centering\vspace{4cm}\textbf{[INSERT SCREENSHOT: Task 3 - BBQ Planning trajectory output]}\vspace{4cm}}}
+    \caption{Agent trajectory for BBQ planning task}
+    \label{fig:task3_trajectory}
+\end{figure}
+
+\textbf{Step-by-Step Trajectory:}
+
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \begin{tabular}{clp{8cm}}
+        \toprule
+        \textbf{Step} & \textbf{Tool} & \textbf{Action} \\
+        \midrule
+        1 & get\_weather & Check Hong Kong weather for Saturday \\
+        2 & maps\_search\_places & Find BBQ spots and parks \\
+        3 & wikipedia\_search & Learn about BBQ culture in Hong Kong \\
+        4 & maps\_search\_places & Find supermarkets for supplies \\
+        5 & wikipedia\_summary & Get detailed BBQ culture info \\
+        6 & maps\_search\_places & Find indoor alternatives (backup) \\
+        7+ & ... & Additional research as needed \\
+        Final & complete\_task & Provide complete event plan \\
+        \bottomrule
+    \end{tabular}
+    \caption{Task 3 Trajectory Steps}
+\end{table}
+
+\textbf{Analysis:} The agent combined weather forecasting with location-based searches to provide a practical event plan. It found BBQ locations, grocery stores, and suggested backup plans for bad weather.
+
+%-----------------------------------------------------------------------------
+\subsection{Overall Assessment}
+%-----------------------------------------------------------------------------
+
+\textbf{Did the agent complete tasks correctly?}
+
+\textbf{Yes}, for the most part. The agent successfully:
+\begin{itemize}
+    \item Used appropriate tools for each sub-task
+    \item Gathered comprehensive information from multiple sources
+    \item Synthesized coherent, actionable responses
+\end{itemize}
+
+\textbf{Challenges Encountered:}
+\begin{itemize}
+    \item \textbf{Wikipedia API Issues}: Received 403 errors due to rate limiting or IP restrictions. The agent gracefully continued with other tools.
+    \item \textbf{GitHub Search Limitations}: Some specific queries returned no results. The agent adapted by trying alternative search terms.
+    \item \textbf{JSON Parsing}: Occasionally the LLM generated malformed JSON for tool arguments. Error handling was implemented to recover gracefully.
+\end{itemize}
+
+\textbf{Improvements Made:}
+\begin{itemize}
+    \item Added retry logic for API failures
+    \item Implemented fallback parsing (using \texttt{ast.literal\_eval})
+    \item Added graceful error messages to help the LLM recover
+\end{itemize}
+
+\newpage
+%=============================================================================
+% APPENDIX
+%=============================================================================
+\section*{Appendix: File Structure}
+
+\begin{verbatim}
+project/
+├── src/
+│   ├── agent.py              # SearchAgent, BrowsingAgent
+│   ├── part2_agent.py        # MultiToolAgent
+│   ├── metrics.py            # Evaluation metrics
+│   └── tools/
+│       ├── weather.py        # Weather tool (wttr.in)
+│       ├── wikipedia.py      # Wikipedia tool
+│       ├── github.py         # GitHub search tool
+│       └── google_maps.py    # Google Maps tool (Serper)
+├── data/
+│   └── nq_test_100.jsonl     # Test dataset
+├── results/
+│   ├── predictions_nosearch.jsonl
+│   ├── predictions_search.jsonl
+│   ├── predictions_browsing.jsonl
+│   ├── agent_trajectories.jsonl
+│   └── part2_trajectories.json
+├── run_part1.py              # Part 1 execution script
+├── run_part2.py              # Part 2 execution script
+├── grade_with_em.py          # EM grading script
+└── grade_with_llm_judge.py   # LLM judge grading script
+\end{verbatim}
+
+\end{document}
